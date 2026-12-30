@@ -1,0 +1,13 @@
+agent,key,version,puzzles,mean_blanks,success,fill_ratio,illegal_per_ep
+DQN (v1),dqn,v1,1000,47.2,0.0,0.003404180107442298,135.169
+PPO (v1),ppo,v1,1000,47.2,0.0,0.004168466566398376,134.739
+MaskablePPO (v1),maskable_ppo,v1,1000,47.2,0.0,0.07181328705888769,0.0
+DQN (v2),dqn,v2,1000,47.2,0.0,0.10686934339477387,0.001
+PPO (v2),ppo,v2,1000,47.2,0.0,0.07146894195976261,0.0
+MaskablePPO (v2),maskable_ppo,v2,1000,47.2,0.0,0.07308825489646985,0.0
+DQN (v3),dqn,v3,1000,47.2,0.492,0.6234957208513995,0.001
+PPO (v3),ppo,v3,1000,47.2,1.0,1.0,0.0
+MaskablePPO (v3),maskable_ppo,v3,1000,47.2,0.999,0.9997391304347826,0.0
+Random,random,v1,1000,47.2,0.0,0.07041712059045016,21.863
+Random (legal moves),masked_random,v1,1000,47.2,0.0,0.07047783489189695,0.0
+Heuristic: forced moves first,singles,v1,1000,47.2,1.0,1.0,0.0
