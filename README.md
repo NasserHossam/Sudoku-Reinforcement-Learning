@@ -201,8 +201,6 @@ are puzzles that need a guess, where a solver would branch and these agents cann
 
 ## 4. Live demo
 
-Online (private link, share it from the page's Share menu): https://claude.ai/artifact/YDyoMr39JkaNz8SVDSqR3Q
-
 `demo/index.html` plays the trained agents in the browser. Pick DQN, PPO or MaskablePPO and an env
 version, set the number of blanks, then step through a game or let it play. The page also shows the
 agent's top 5 move probabilities (Q-values for DQN), and a benchmark runs every agent and baseline
