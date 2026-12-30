@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local editor and tool settings
+.claude/
+
+# Kaggle dataset (157 MB): https://www.kaggle.com/datasets/bryanpark/sudoku/data
+data/*.csv
+
+# Trained models and checkpoints (about 2 GB): recreate with `python run_all.py`
+results/**/model.zip
+results/**/checkpoints/
+
+# Console output and an interrupted run
+*.log
+results/v2/dqn_killed_run/
