@@ -87,3 +87,114 @@ domain knowledge to the second:
 (SB3 has no masked DQN, which is why masking is tested on the PPO side.
 [SBX](https://stable-baselines3.readthedocs.io/en/master/guide/sbx.html), the JAX port of SB3, was
 looked at for speed, but it has no MaskablePPO, so the project stays on PyTorch SB3.)
+
+## 3. Results
+
+Every agent was trained for 1.5M steps with the same curriculum, then evaluated deterministically on
+200 unseen generated puzzles per difficulty (same seeded puzzles for every agent; `evaluate.py`).
+The baselines are a uniformly random agent, a random agent restricted to legal moves, and a
+hand-written heuristic that plays a forced move when there is one and otherwise a random legal move.
+
+**Solved puzzles (%) by number of blank cells**
+
+| Agent | 5 | 10 | 15 | 20 | 25 | 30 | 35 | 40 | 45 |
+|---|---|---|---|---|---|---|---|---|---|
+| Random | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Random (legal moves) | 99.5 | 83.5 | 63.5 | 39.5 | 6 | 2 | 0.5 | 0 | 0 |
+| Heuristic: forced moves first | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 98.5 | 97 |
+| DQN (v1) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| PPO (v1) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| MaskablePPO (v1) | 99 | 90 | 66.5 | 35.5 | 14.5 | 1.5 | 0.5 | 0 | 0 |
+| DQN (v2) | 99.5 | 91.5 | 75.5 | 48 | 19 | 8 | 1 | 0.5 | 0 |
+| PPO (v2) | 99.5 | 87.5 | 62 | 36.5 | 13.5 | 0 | 0 | 0 | 0 |
+| MaskablePPO (v2) | 100 | 91.5 | 70 | 41.5 | 16.5 | 2.5 | 1 | 0 | 0 |
+| **DQN (v3)** | 100 | 100 | 100 | 100 | 100 | 99 | 91 | 72 | 31 |
+| **PPO (v3)** | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 97.5 | **94.5** |
+| **MaskablePPO (v3)** | 100 | 100 | 100 | 100 | 100 | 99.5 | 99.5 | 98 | **93** |
+
+![Success vs blanks](results/success_vs_blanks.png)
+![Learning curves](results/learning_curves.png)
+
+**Learned skip coefficients** (α = weight on the legality bits, γ = weight on the forced-move bits):
+
+| | DQN | PPO | MaskablePPO |
+|---|---|---|---|
+| v2 | α 2.4 | α 22.2 | α 0.06 |
+| v3 | α 2.5, γ 1.0 | α 13.2, γ 17.7 | α −0.02, γ 18.4 |
+
+### Real puzzles: Kaggle `bryanpark/sudoku`
+
+All agents were trained only on generated puzzles. To test generalisation to a real dataset,
+`evaluate_kaggle.py` plays the **last 1,000 puzzles** of the Kaggle dataset (1M puzzles) exactly as
+published: 45–50 blanks, mean 47.2. That is harder than anything in the training curriculum, which
+was capped at 45.
+
+| Agent | Solved | Cells filled | Illegal moves / episode |
+|---|---|---|---|
+| Random | 0% | 7.0% | 21.9 |
+| Random (legal moves) | 0% | 7.0% | 0 |
+| Heuristic: forced moves first | 100% | 100% | 0 |
+| DQN / PPO (v1) | 0% | 0.3–0.4% | 135 |
+| MaskablePPO (v1) | 0% | 7.2% | 0 |
+| DQN / PPO / MaskablePPO (v2) | 0% | 7.1–10.7% | 0 |
+| DQN (v3) | 49.2% | 62.3% | 0 |
+| **PPO (v3)** | **100%** | 100% | 0 |
+| **MaskablePPO (v3)** | **99.9%** | 100% | 0 |
+
+![Kaggle results](results/kaggle_success.png)
+
+The v3 PPO agents solve the real puzzles, and they score *higher* than on generated 45-blank
+puzzles (100% vs 94.5%). The Kaggle puzzles have a unique solution, and all 1,000 of them can be
+solved with singles alone, which is why the heuristic also gets 100%. Our generated puzzles blank cells at
+random, so some of them need a guess. The ranking is the same as on generated puzzles: PPO ≈
+MaskablePPO ≫ DQN ≫ v1/v2 agents ≈ random.
+
+### Discussion
+
+**v1: only masking works.** With just the board as input, DQN and PPO never learned the rules.
+They made about 73 illegal moves per episode in evaluation and solved nothing, not even 5-blank
+puzzles. 
+The illegal-move penalty is small and nothing ends the episode, so the agent can keep repeating a
+bad move. Inferring "digit already in this row/column/box" from a one-hot board is a hard
+relational pattern for an MLP. MaskablePPO never faces this problem, because illegal moves cannot be
+sampled. It learned immediately, but only to the level of the random-legal baseline.
+
+**v2: everyone learns the rules, nobody learns Sudoku.** Exposing the legality bits and ending the
+episode on an illegal move fixed DQN and PPO: 0 illegal moves, and the learned α shows how. PPO put
+α = 22 on the legality bits, which is effectively a self-learned action mask. MaskablePPO left
+α ≈ 0 because the mask already did that job.
+But all v2 agents performed about as well as *random legal moves*, with DQN a few points better.
+Once legal, every move earns the same +0.1. The only learning signal that separates good moves from
+bad is the final ±1, and a legal-but-wrong guess is only punished many steps later, when it causes
+a dead end. That credit-assignment problem is too hard to solve within 1.5M steps.
+
+**v3: shaping on forced moves.** Forced moves are always correct, so rewarding them (+0.2) and
+not guesses (0) gives immediate feedback about move *quality*, not just legality. All three
+algorithms jumped from ≈0% to near-perfect at 30–35 blanks. The learned γ ≈ 18 for both PPO
+variants shows they rely on the forced-move features. They also learned to play the forced move
+*first*, which is the whole strategy of the heuristic, and they reach the heuristic's level
+(93–94.5% vs 97% at 45 blanks).
+
+**Why the algorithms differ:**
+* **DQN** is the weakest on hard puzzles (31% at 45 blanks). Its ε-greedy exploration (5% random
+  actions even late in training) almost always picks an illegal action among the 729, which in
+  v2/v3 ends the episode. Its training success was therefore ~50% at 12 blanks, and the curriculum
+  never got past level 12, so DQN rarely trained on hard boards except in exploration episodes. Its
+  greedy evaluation policy is much better than its training numbers. It also learned only small skip
+  weights (α 2.5, γ 1.0), because Q-values are regression targets whose scale is set by the
+  rewards, not logits that can be pushed arbitrarily high.
+* **PPO** learned both the rules (α 13) and the strategy (γ 18) through its own policy. Its
+  stochastic policy explores *within* the high-probability legal moves, so the curriculum reached 45
+  blanks.
+* **MaskablePPO** reached the same final level as PPO (93% vs 94.5% at 45 blanks; the difference is
+  within noise for 200 puzzles). Masking helped most where nothing else did: in v1 it was the only
+  agent that learned anything, and it learns faster early on (learning curves). Once the
+  environment exposes legality (v2/v3), plain PPO can learn its own mask, and the gap closes.
+
+**Conclusion.** The choice of algorithm mattered less than *how the problem is presented*:
+1. Rule knowledge, either through action masking or legality features plus a hard penalty.
+2. A reward that values *good* moves, not just legal ones.
+
+With both, the policy-gradient agents learned the "forced moves first" strategy. They solve 93–95% of
+generated 45-blank puzzles and 99.9–100% of real Kaggle puzzles. Neither the RL agents nor the heuristic search or backtrack. The remaining failures
+are puzzles that need a guess, where a solver would branch and these agents cannot.
