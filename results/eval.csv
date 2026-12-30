@@ -1,0 +1,109 @@
+agent,key,version,blanks,success,fill_ratio,illegal_per_ep
+DQN (v1),dqn,v1,5,0.0,0.0,15.0
+DQN (v1),dqn,v1,10,0.0,0.001,29.99
+DQN (v1),dqn,v1,15,0.0,0.0016666666666666666,44.755
+DQN (v1),dqn,v1,20,0.0,0.0025,58.77
+DQN (v1),dqn,v1,25,0.0,0.0018,74.585
+DQN (v1),dqn,v1,30,0.0,0.0011666666666666668,89.075
+DQN (v1),dqn,v1,35,0.0,0.0025714285714285713,101.79
+DQN (v1),dqn,v1,40,0.0,0.00375,116.875
+DQN (v1),dqn,v1,45,0.0,0.004222222222222222,132.8
+PPO (v1),ppo,v1,5,0.0,0.001,14.995
+PPO (v1),ppo,v1,10,0.0,0.0030000000000000005,29.97
+PPO (v1),ppo,v1,15,0.0,0.0006666666666666666,44.77
+PPO (v1),ppo,v1,20,0.0,0.001,59.39
+PPO (v1),ppo,v1,25,0.0,0.0032,73.07
+PPO (v1),ppo,v1,30,0.0,0.0030000000000000005,88.13
+PPO (v1),ppo,v1,35,0.0,0.0037142857142857142,100.71
+PPO (v1),ppo,v1,40,0.0,0.004875000000000001,116.235
+PPO (v1),ppo,v1,45,0.0,0.0038888888888888888,131.48
+MaskablePPO (v1),maskable_ppo,v1,5,0.99,0.9940000000000001,0.0
+MaskablePPO (v1),maskable_ppo,v1,10,0.9,0.92,0.0
+MaskablePPO (v1),maskable_ppo,v1,15,0.665,0.7403333333333333,0.0
+MaskablePPO (v1),maskable_ppo,v1,20,0.355,0.46974999999999995,0.0
+MaskablePPO (v1),maskable_ppo,v1,25,0.145,0.275,0.0
+MaskablePPO (v1),maskable_ppo,v1,30,0.015,0.13516666666666668,0.0
+MaskablePPO (v1),maskable_ppo,v1,35,0.005,0.10300000000000001,0.0
+MaskablePPO (v1),maskable_ppo,v1,40,0.0,0.095625,0.0
+MaskablePPO (v1),maskable_ppo,v1,45,0.0,0.102,0.0
+DQN (v2),dqn,v2,5,0.995,0.997,0.0
+DQN (v2),dqn,v2,10,0.915,0.9365000000000001,0.0
+DQN (v2),dqn,v2,15,0.755,0.8353333333333333,0.0
+DQN (v2),dqn,v2,20,0.48,0.637,0.0
+DQN (v2),dqn,v2,25,0.19,0.39880000000000004,0.0
+DQN (v2),dqn,v2,30,0.08,0.2893333333333334,0.0
+DQN (v2),dqn,v2,35,0.01,0.1958571428571428,0.0
+DQN (v2),dqn,v2,40,0.005,0.17837499999999998,0.0
+DQN (v2),dqn,v2,45,0.0,0.1982222222222222,0.015
+PPO (v2),ppo,v2,5,0.995,0.997,0.0
+PPO (v2),ppo,v2,10,0.875,0.91,0.0
+PPO (v2),ppo,v2,15,0.62,0.6986666666666668,0.0
+PPO (v2),ppo,v2,20,0.365,0.46924999999999994,0.0
+PPO (v2),ppo,v2,25,0.135,0.25920000000000004,0.0
+PPO (v2),ppo,v2,30,0.0,0.11666666666666668,0.0
+PPO (v2),ppo,v2,35,0.0,0.10285714285714284,0.0
+PPO (v2),ppo,v2,40,0.0,0.09699999999999999,0.0
+PPO (v2),ppo,v2,45,0.0,0.10277777777777777,0.0
+MaskablePPO (v2),maskable_ppo,v2,5,1.0,1.0,0.0
+MaskablePPO (v2),maskable_ppo,v2,10,0.915,0.9355,0.0
+MaskablePPO (v2),maskable_ppo,v2,15,0.7,0.7813333333333334,0.0
+MaskablePPO (v2),maskable_ppo,v2,20,0.415,0.5117499999999999,0.0
+MaskablePPO (v2),maskable_ppo,v2,25,0.165,0.30100000000000005,0.0
+MaskablePPO (v2),maskable_ppo,v2,30,0.025,0.13366666666666668,0.0
+MaskablePPO (v2),maskable_ppo,v2,35,0.01,0.10942857142857143,0.0
+MaskablePPO (v2),maskable_ppo,v2,40,0.0,0.09112500000000001,0.0
+MaskablePPO (v2),maskable_ppo,v2,45,0.0,0.105,0.0
+DQN (v3),dqn,v3,5,1.0,1.0,0.0
+DQN (v3),dqn,v3,10,1.0,1.0,0.0
+DQN (v3),dqn,v3,15,1.0,1.0,0.0
+DQN (v3),dqn,v3,20,1.0,1.0,0.0
+DQN (v3),dqn,v3,25,1.0,1.0,0.0
+DQN (v3),dqn,v3,30,0.99,0.9923333333333333,0.0
+DQN (v3),dqn,v3,35,0.91,0.9341428571428572,0.0
+DQN (v3),dqn,v3,40,0.72,0.804375,0.0
+DQN (v3),dqn,v3,45,0.31,0.5086666666666666,0.0
+PPO (v3),ppo,v3,5,1.0,1.0,0.0
+PPO (v3),ppo,v3,10,1.0,1.0,0.0
+PPO (v3),ppo,v3,15,1.0,1.0,0.0
+PPO (v3),ppo,v3,20,1.0,1.0,0.0
+PPO (v3),ppo,v3,25,1.0,1.0,0.0
+PPO (v3),ppo,v3,30,1.0,1.0,0.0
+PPO (v3),ppo,v3,35,1.0,1.0,0.0
+PPO (v3),ppo,v3,40,0.975,0.9940000000000001,0.0
+PPO (v3),ppo,v3,45,0.945,0.9792222222222222,0.0
+MaskablePPO (v3),maskable_ppo,v3,5,1.0,1.0,0.0
+MaskablePPO (v3),maskable_ppo,v3,10,1.0,1.0,0.0
+MaskablePPO (v3),maskable_ppo,v3,15,1.0,1.0,0.0
+MaskablePPO (v3),maskable_ppo,v3,20,1.0,1.0,0.0
+MaskablePPO (v3),maskable_ppo,v3,25,1.0,1.0,0.0
+MaskablePPO (v3),maskable_ppo,v3,30,0.995,0.9988333333333332,0.0
+MaskablePPO (v3),maskable_ppo,v3,35,0.995,0.9977142857142858,0.0
+MaskablePPO (v3),maskable_ppo,v3,40,0.98,0.9934999999999999,0.0
+MaskablePPO (v3),maskable_ppo,v3,45,0.93,0.9690000000000001,0.0
+Random,random,v1,5,0.0,0.022000000000000002,14.87
+Random,random,v1,10,0.0,0.0345,29.125
+Random,random,v1,15,0.0,0.06466666666666666,41.64
+Random,random,v1,20,0.0,0.084,47.615
+Random,random,v1,25,0.0,0.09620000000000001,49.46
+Random,random,v1,30,0.0,0.09183333333333334,38.495
+Random,random,v1,35,0.0,0.0867142857142857,35.92
+Random,random,v1,40,0.0,0.09125,31.2
+Random,random,v1,45,0.0,0.10399999999999998,27.92
+Random (legal moves),masked_random,v1,5,0.995,0.996,0.0
+Random (legal moves),masked_random,v1,10,0.835,0.8715,0.0
+Random (legal moves),masked_random,v1,15,0.635,0.6986666666666668,0.0
+Random (legal moves),masked_random,v1,20,0.395,0.502,0.0
+Random (legal moves),masked_random,v1,25,0.06,0.18540000000000004,0.0
+Random (legal moves),masked_random,v1,30,0.02,0.13883333333333336,0.0
+Random (legal moves),masked_random,v1,35,0.005,0.09785714285714286,0.0
+Random (legal moves),masked_random,v1,40,0.0,0.087375,0.0
+Random (legal moves),masked_random,v1,45,0.0,0.10322222222222223,0.0
+Heuristic: forced moves first,singles,v1,5,1.0,1.0,0.0
+Heuristic: forced moves first,singles,v1,10,1.0,1.0,0.0
+Heuristic: forced moves first,singles,v1,15,1.0,1.0,0.0
+Heuristic: forced moves first,singles,v1,20,1.0,1.0,0.0
+Heuristic: forced moves first,singles,v1,25,1.0,1.0,0.0
+Heuristic: forced moves first,singles,v1,30,1.0,1.0,0.0
+Heuristic: forced moves first,singles,v1,35,1.0,1.0,0.0
+Heuristic: forced moves first,singles,v1,40,0.985,0.995625,0.0
+Heuristic: forced moves first,singles,v1,45,0.97,0.9936666666666667,0.0
