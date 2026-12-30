@@ -198,3 +198,42 @@ variants shows they rely on the forced-move features. They also learned to play 
 With both, the policy-gradient agents learned the "forced moves first" strategy. They solve 93–95% of
 generated 45-blank puzzles and 99.9–100% of real Kaggle puzzles. Neither the RL agents nor the heuristic search or backtrack. The remaining failures
 are puzzles that need a guess, where a solver would branch and these agents cannot.
+
+## 4. Live demo
+
+Online (private link, share it from the page's Share menu): https://claude.ai/artifact/YDyoMr39JkaNz8SVDSqR3Q
+
+`demo/index.html` plays the trained agents in the browser. Pick DQN, PPO or MaskablePPO and an env
+version, set the number of blanks, then step through a game or let it play. The page also shows the
+agent's top 5 move probabilities (Q-values for DQN), and a benchmark runs every agent and baseline
+on the same seeded puzzles.
+
+`python demo/export_models.py` exports each network's weights as float16. It uses the finished
+model, or the newest checkpoint if training isn't done, and checks that the exported network
+picks the same move as SB3. To try it locally: `python -m http.server 8765 --directory demo`,
+then open http://localhost:8765.
+
+## 5. How to run
+
+One command runs everything:
+
+```powershell
+pip install gymnasium stable-baselines3 sb3-contrib torch pandas matplotlib
+python run_all.py
+```
+
+`run_all.py` trains every unfinished (version, algorithm) run in parallel in the background and
+prints one progress table every minute. Then it evaluates every agent and baseline
+(`results/eval.csv` and plots) and re-exports the models for the demo. Ctrl+C stops training. Each
+run saves a checkpoint every 100k steps, so running `python run_all.py` again picks up where it left
+off. `python run_all.py --eval-only` skips training.
+
+Individual steps, if needed:
+
+```powershell
+python tests_sanity.py                                              # env checks + random baselines
+python train.py --algo maskable_ppo --version v3 --steps 1500000    # one run (add --resume to continue)
+python evaluate.py --episodes 200                                   # -> results/eval.csv + plots
+python evaluate_kaggle.py --n 1000                                  # needs data/sudoku.csv from Kaggle
+python demo/export_models.py                                        # -> demo/models for the web demo
+```
