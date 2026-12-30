@@ -50,3 +50,40 @@ current curriculum level.
 **Curriculum.** Full 47-blank puzzles are far too hard to learn from scratch: a random agent never
 finishes one, so reward is almost never positive. Training therefore starts at 3 blanks and moves
 up 3 blanks every time the agent solves ≥ 80% of its last 200 episodes (capped at 45).
+
+## 2. The three algorithms: what they are and why they were chosen
+
+They cover the three main families of model-free DRL for discrete actions, and the third adds
+domain knowledge to the second:
+
+### DQN (Deep Q-Network): value-based, off-policy
+* **Idea:** learn Q(s, a), the expected return of taking action *a* in state *s*, with a neural net.
+  Act ε-greedily on it. Train on mini-batches from a **replay buffer** of past transitions against
+  a slowly-updated **target network** (both stabilise learning). The update is
+  Q(s,a) ← r + γ·maxₐ′ Q_target(s′,a′).
+* **Why:** it is the classic baseline for discrete-action games (it beat Atari). Replay makes it
+  sample-efficient, and it is the representative of value-based methods.
+* **Expected weakness here:** it has to estimate 729 Q-values per state, most of them for illegal
+  moves, and ε-greedy exploration in a 729-action space wastes many steps on illegal moves.
+
+### PPO (Proximal Policy Optimization): policy-gradient, actor-critic, on-policy
+* **Idea:** learn a stochastic policy π(a|s) directly (actor) plus a value function V(s) (critic)
+  for advantage estimates (GAE). Each update maximises a **clipped surrogate objective**
+  min(ρ·A, clip(ρ, 1±ε)·A), with ρ = π_new/π_old, so the policy never moves too far from the one
+  that collected the data. Parallel environments plus several epochs per batch.
+* **Why:** it is the most widely used, robust general-purpose DRL algorithm and SB3's default.
+  It represents the policy-gradient family, and its entropy bonus and stochastic policy explore
+  differently from DQN.
+
+### MaskablePPO (PPO with invalid-action masking, `sb3-contrib`)
+* **Idea:** identical to PPO, except the logits of actions that are illegal under the game rules are
+  set to −∞ before the softmax. Their probability is exactly 0, so they are never sampled and
+  receive no gradient.
+* **Why:** in Sudoku most of the 729 actions are illegal at any moment, and that is known from the
+  rules alone. Masking is the standard way to add this domain knowledge (it is used in AlphaStar,
+  OpenAI Five, and many board-game agents). Comparing it with plain PPO isolates the effect of
+  action masking, the key design question for this problem. It uses only the rules, not the solution.
+
+(SB3 has no masked DQN, which is why masking is tested on the PPO side.
+[SBX](https://stable-baselines3.readthedocs.io/en/master/guide/sbx.html), the JAX port of SB3, was
+looked at for speed, but it has no MaskablePPO, so the project stays on PyTorch SB3.)
