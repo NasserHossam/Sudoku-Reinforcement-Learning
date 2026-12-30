@@ -1,0 +1,528 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sudoku RL Arena</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the board is the stage on the left; a control column on the right; benchmark table below. */
+:root {
+  --bg: #f3f5f8; --surface: #ffffff; --sunk: #e9edf3; --line: #cfd6e0; --line-strong: #3a4556;
+  --fg: #18202c; --muted: #5d6878; --accent: #2b5fd9; --accent-soft: #dfe8fb;
+  --forced: #13856b; --forced-soft: #d8f1ea; --bad: #c8372d; --bad-soft: #fbe1de;
+  --given: #18202c; --pencil: #8a94a3;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11151c; --surface: #19202a; --sunk: #222a36; --line: #323c4b; --line-strong: #9aa6b8;
+  --fg: #e6ebf2; --muted: #98a3b3; --accent: #7aa2ff; --accent-soft: #23345a;
+  --forced: #4fd1ae; --forced-soft: #173d35; --bad: #ff7a6e; --bad-soft: #4a2320;
+  --given: #e6ebf2; --pencil: #6f7a8a; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #11151c; --surface: #19202a; --sunk: #222a36; --line: #323c4b; --line-strong: #9aa6b8;
+  --fg: #e6ebf2; --muted: #98a3b3; --accent: #7aa2ff; --accent-soft: #23345a;
+  --forced: #4fd1ae; --forced-soft: #173d35; --bad: #ff7a6e; --bad-soft: #4a2320;
+  --given: #e6ebf2; --pencil: #6f7a8a; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 20px; }
+h1 { font-family: var(--display); font-size: 1.9rem; font-weight: 700; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 4px 0 0; max-width: 62ch; }
+h2 { font-family: var(--display); font-size: 1.15rem; margin: 0 0 10px; font-weight: 600; }
+.label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 24px; align-items: start; }
+@media (max-width: 860px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+
+/* board */
+.board-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.board { width: min(100%, 560px); aspect-ratio: 1; display: grid; grid-template-columns: repeat(9, 1fr);
+  border: 2.5px solid var(--line-strong); background: var(--surface); border-radius: 4px; overflow: hidden; }
+.cell { position: relative; display: grid; place-items: center; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  font-family: var(--display); font-size: clamp(1rem, 4.2vw, 1.75rem); font-weight: 600; transition: background-color .25s; }
+.cell:nth-child(9n) { border-right: 0; }
+.cell:nth-child(9n+3), .cell:nth-child(9n+6) { border-right: 2px solid var(--line-strong); }
+.cell:nth-child(n+19):nth-child(-n+27), .cell:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--line-strong); }
+.cell:nth-child(n+73) { border-bottom: 0; }
+.cell.given { color: var(--given); }
+.cell.guess { color: var(--accent); }
+.cell.forced { color: var(--forced); }
+.cell.last { background: var(--accent-soft); }
+.cell.last.forced { background: var(--forced-soft); }
+.cell.illegal { background: var(--bad-soft); color: var(--bad); }
+.cell.dead { background: var(--bad-soft); }
+.cell.top::after { content: ""; position: absolute; inset: 3px; border: 2px dashed var(--accent); border-radius: 3px; opacity: .55; }
+.pencil { position: absolute; inset: 2px; display: grid; grid-template-columns: repeat(3, 1fr); font-family: var(--mono);
+  font-size: clamp(.45rem, 1.3vw, .62rem); font-weight: 400; color: var(--pencil); line-height: 1; }
+.pencil span { display: grid; place-items: center; }
+.pencil span.f { color: var(--forced); font-weight: 500; }
+
+.status { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; width: min(100%, 560px); }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .82rem; font-weight: 600;
+  background: var(--sunk); color: var(--muted); }
+.pill.win { background: var(--forced-soft); color: var(--forced); }
+.pill.lose { background: var(--bad-soft); color: var(--bad); }
+.pill.run { background: var(--accent-soft); color: var(--accent); }
+.stat { font-family: var(--mono); font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stat b { color: var(--fg); font-weight: 500; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .8rem; color: var(--muted); width: min(100%, 560px); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+/* controls */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--sunk); padding: 3px; border-radius: 7px; }
+.seg button { border: 0; background: transparent; color: var(--fg); font: 600 .85rem var(--body); padding: 7px 4px; border-radius: 5px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.12); color: var(--accent); }
+.seg button:disabled { opacity: .4; cursor: not-allowed; }
+.seg.four { grid-template-columns: repeat(2, 1fr); }
+select, input[type="text"] { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; width: 100%; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { font: 600 .9rem var(--body); border-radius: 6px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.note { font-size: .82rem; color: var(--muted); margin: 0; }
+.checkbox { display: flex; gap: 8px; align-items: center; font-size: .88rem; }
+
+.brain { display: flex; flex-direction: column; gap: 4px; }
+.choice { display: grid; grid-template-columns: 74px minmax(0, 1fr) 58px; gap: 8px; align-items: center; font-family: var(--mono); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.bar { height: 8px; background: var(--sunk); border-radius: 4px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.bar.illegal > span { background: var(--bad); }
+.bar.forced > span { background: var(--forced); }
+.choice .v { text-align: right; color: var(--muted); }
+
+/* bench */
+.bench { margin-top: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+.bench-head { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: end; justify-content: space-between; margin-bottom: 12px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: .88rem; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+td .mini { display: inline-block; vertical-align: middle; width: 90px; height: 7px; background: var(--sunk); border-radius: 4px; margin-right: 8px; overflow: hidden; }
+td .mini > span { display: block; height: 100%; background: var(--accent); }
+tr.base td:first-child { color: var(--muted); }
+.tag { font-size: .7rem; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--sunk); color: var(--muted); margin-left: 6px; }
+details { margin-top: 24px; }
+summary { cursor: pointer; font-family: var(--display); font-weight: 600; }
+.versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+.versions div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: .88rem; }
+.versions b { font-family: var(--display); }
+@media (prefers-reduced-motion: reduce) { .cell { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Sudoku RL Arena</h1>
+      <p class="sub">Watch DQN, PPO and MaskablePPO agents (Stable-Baselines3) play Sudoku move by move. The networks run in your browser with the weights they learned in training.</p>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="board-col">
+      <div class="board" id="board" role="grid" aria-label="Sudoku board"></div>
+      <div class="status">
+        <span class="pill" id="result">Ready</span>
+        <span class="stat">moves <b id="s-moves">0</b></span>
+        <span class="stat">filled <b id="s-filled">0/0</b></span>
+        <span class="stat">forced <b id="s-forced">0</b></span>
+        <span class="stat">illegal <b id="s-illegal">0</b></span>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--given)"></i>Given</span>
+        <span><i style="background:var(--forced)"></i>Agent: forced move</span>
+        <span><i style="background:var(--accent)"></i>Agent: guess</span>
+        <span><i style="background:var(--bad)"></i>Illegal move</span>
+      </div>
+    </div>
+
+    <aside class="panel" aria-label="Controls">
+      <div class="field">
+        <span class="label">Player</span>
+        <div class="seg" id="algo-seg">
+          <button data-algo="dqn">DQN</button><button data-algo="ppo">PPO</button><button data-algo="maskable_ppo">MaskablePPO</button>
+        </div>
+        <div class="seg" id="ver-seg">
+          <button data-ver="v1">v1 board</button><button data-ver="v2">v2 + legal</button><button data-ver="v3">v3 + forced</button>
+        </div>
+        <select id="baseline" aria-label="Or a baseline">
+          <option value="">Or pick a non-learning baseline…</option>
+          <option value="random">Baseline: random move</option>
+          <option value="legal">Baseline: random legal move</option>
+          <option value="singles">Baseline: forced moves first</option>
+        </select>
+        <p class="note" id="agent-note">Loading models…</p>
+      </div>
+
+      <div class="field">
+        <label class="label" for="blanks">Blank cells: <span id="blanks-v">20</span></label>
+        <input type="range" id="blanks" min="3" max="60" value="20">
+        <div class="row">
+          <button class="btn" id="new">New puzzle</button>
+          <button class="btn" id="restart">Restart</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Play</span>
+        <div class="row">
+          <button class="btn primary" id="play">Play</button>
+          <button class="btn" id="step">Step</button>
+        </div>
+        <label class="label" for="speed">Speed</label>
+        <input type="range" id="speed" min="0" max="4" value="2" aria-label="Speed">
+        <label class="checkbox"><input type="checkbox" id="pencil"> Show candidates (green = forced)</label>
+      </div>
+
+      <div class="field">
+        <span class="label" id="brain-title">What the agent is weighing</span>
+        <div class="brain" id="brain"><p class="note">Press Step to see the agent's top choices for the next move.</p></div>
+      </div>
+
+      <div class="field">
+        <label class="label" for="paste">Load your own puzzle (81 digits, 0 or . = blank)</label>
+        <input type="text" id="paste" placeholder="e.g. a quiz string from the Kaggle sudoku.csv" spellcheck="false" autocomplete="off">
+        <div class="row"><button class="btn" id="load">Load puzzle</button></div>
+        <p class="note" id="paste-msg"></p>
+      </div>
+    </aside>
+  </div>
+
+  <section class="bench" aria-labelledby="bench-h">
+    <div class="bench-head">
+      <div>
+        <h2 id="bench-h">Head-to-head benchmark</h2>
+        <p class="note">Every player gets the same seeded puzzles at the chosen difficulty. Deterministic play, exactly as in evaluate.py.</p>
+      </div>
+      <div class="row" style="align-items:end">
+        <div class="field" style="min-width:150px">
+          <label class="label" for="bench-blanks">Blanks: <span id="bench-blanks-v">30</span></label>
+          <input type="range" id="bench-blanks" min="5" max="60" step="5" value="30">
+        </div>
+        <div class="field" style="min-width:110px">
+          <label class="label" for="bench-n">Puzzles</label>
+          <select id="bench-n"><option>20</option><option selected>50</option><option>100</option></select>
+        </div>
+        <button class="btn primary" id="bench-run">Run benchmark</button>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Player</th><th>Solved</th><th>Avg filled</th><th>Illegal / game</th><th>Forced moves used</th></tr></thead>
+        <tbody id="bench-body"><tr><td colspan="5" class="note">Press Run benchmark to compare all players.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details>
+    <summary>What changes between v1, v2 and v3</summary>
+    <div class="versions">
+      <div><b>v1: board only.</b> The network sees the 81 cells (one-hot). An illegal move costs −0.2 and play goes on. Plain DQN and PPO never learn legal play here; MaskablePPO works because the rules mask out illegal moves.</div>
+      <div><b>v2: + legal moves.</b> The network also sees which of the 729 moves are legal, with a learned skip connection α from those bits to the outputs. An illegal move costs −1 and ends the game.</div>
+      <div><b>v3: + forced moves.</b> The network also sees which moves Sudoku logic forces (naked and hidden singles), with a second learned weight γ. A forced move pays +0.2 and a guess pays 0.</div>
+    </div>
+    <p class="note" style="margin-top:10px">The agent never sees the solution. Any grid that follows the rules counts as solved. Models marked "checkpoint" were still training when exported.</p>
+  </details>
+</div>
+
+<script>
+"use strict";
+// ---------- Sudoku rules (mirror of sudoku_rl/env.py) ----------
+const R = [], C = [], B = [];
+for (let i = 0; i < 81; i++) { R[i] = (i / 9) | 0; C[i] = i % 9; B[i] = ((R[i] / 3) | 0) * 3 + ((C[i] / 3) | 0); }
+
+function candidates(board) {           // Uint8Array(729): 1 if digit d+1 is legal in empty cell c
+  const rh = new Uint8Array(90), ch = new Uint8Array(90), bh = new Uint8Array(90);
+  for (let i = 0; i < 81; i++) { const v = board[i]; if (v) { rh[R[i]*10+v] = 1; ch[C[i]*10+v] = 1; bh[B[i]*10+v] = 1; } }
+  const cand = new Uint8Array(729);
+  for (let i = 0; i < 81; i++) if (!board[i]) for (let d = 1; d <= 9; d++)
+    if (!rh[R[i]*10+d] && !ch[C[i]*10+d] && !bh[B[i]*10+d]) cand[i*9+d-1] = 1;
+  return cand;
+}
+function forcedMoves(cand) {            // naked singles + hidden singles
+  const f = new Uint8Array(729), cnt = new Uint8Array(81);
+  for (let a = 0; a < 729; a++) cnt[(a / 9) | 0] += cand[a];
+  for (let a = 0; a < 729; a++) if (cand[a] && cnt[(a / 9) | 0] === 1) f[a] = 1;
+  for (const U of [R, C, B]) {
+    const uc = new Uint8Array(81);
+    for (let a = 0; a < 729; a++) if (cand[a]) uc[U[(a / 9) | 0]*9 + a % 9]++;
+    for (let a = 0; a < 729; a++) if (cand[a] && uc[U[(a / 9) | 0]*9 + a % 9] === 1) f[a] = 1;
+  }
+  return f;
+}
+function mulberry32(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function perm(n, rnd) { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function makePuzzle(blanks, rnd) {      // shuffled canonical grid, then blank `blanks` cells
+  const groups = () => perm(3, rnd).flatMap(g => perm(3, rnd).map(x => g * 3 + x));
+  const rows = groups(), cols = groups(), digits = perm(9, rnd).map(d => d + 1);
+  const board = new Uint8Array(81);
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) board[r*9+c] = digits[(3 * (rows[r] % 3) + ((rows[r] / 3) | 0) + cols[c]) % 9];
+  for (const i of perm(81, rnd).slice(0, blanks)) board[i] = 0;
+  return board;
+}
+
+class Game {
+  constructor(quiz, version) { this.quiz = Uint8Array.from(quiz); this.version = version; this.reset(); }
+  reset() {
+    this.board = Uint8Array.from(this.quiz); this.blanks = this.quiz.reduce((s, v) => s + (v === 0), 0);
+    this.maxSteps = Math.max(1, 3 * this.blanks); this.steps = 0; this.illegal = 0; this.forced = 0;
+    this.kind = new Array(81).fill(null); this.done = false; this.outcome = null; this.last = null;
+    this.cand = candidates(this.board);
+  }
+  get filled() { let n = 0; for (let i = 0; i < 81; i++) if (!this.quiz[i] && this.board[i]) n++; return n; }
+  step(a) {                              // returns {cell, digit, legal, forced}
+    const cell = (a / 9) | 0, d = a % 9; this.steps++;
+    const ev = { cell, digit: d + 1, legal: !!this.cand[a], forced: false };
+    if (ev.legal) {
+      ev.forced = !!forcedMoves(this.cand)[a]; if (ev.forced) this.forced++;
+      this.board[cell] = d + 1; this.kind[cell] = ev.forced ? "forced" : "guess";
+      this.cand = candidates(this.board);
+      if (!this.board.includes(0)) { this.done = true; this.outcome = "solved"; }
+      else { for (let i = 0; i < 81; i++) if (!this.board[i]) { let any = 0; for (let k = 0; k < 9; k++) any |= this.cand[i*9+k];
+        if (!any) { this.done = true; this.outcome = "dead"; ev.deadCell = i; break; } } }
+    } else {
+      this.illegal++;
+      if (this.version !== "v1") { this.done = true; this.outcome = "illegal"; }
+    }
+    if (!this.done && this.steps >= this.maxSteps) { this.done = true; this.outcome = "timeout"; }
+    this.last = ev; return ev;
+  }
+}
+
+// ---------- networks (weights exported by demo/export_models.py) ----------
+function f16ToF32(u16) {
+  const out = new Float32Array(u16.length);
+  for (let i = 0; i < u16.length; i++) { const h = u16[i], s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, m = h & 1023;
+    out[i] = e === 0 ? s * m * 5.960464477539063e-8 : e === 31 ? (m ? NaN : s * Infinity) : s * (1 + m / 1024) * Math.pow(2, e - 15); }
+  return out;
+}
+class Net {
+  constructor(meta, buf) {
+    this.meta = meta; const H = meta.hidden, I = meta.inputs, all = f16ToF32(new Uint16Array(buf)); let o = 0;
+    const take = n => { const a = all.subarray(o, o + n); o += n; return a; };
+    this.W0T = take(I * H); this.b0 = take(H); this.W1 = take(H * H); this.b1 = take(H); this.W2 = take(729 * H); this.b2 = take(729);
+    this.act = meta.activation === "tanh" ? Math.tanh : x => (x > 0 ? x : 0);
+  }
+  outputs(game) {                        // policy logits (PPO) or Q-values (DQN)
+    const H = this.meta.hidden, I = this.meta.inputs, h0 = Float32Array.from(this.b0);
+    const add = idx => { const row = this.W0T.subarray(idx * H, idx * H + H); for (let j = 0; j < H; j++) h0[j] += row[j]; };
+    for (let i = 0; i < 81; i++) add(i * 10 + game.board[i]);
+    const forced = I > 1539 ? forcedMoves(game.cand) : null;
+    if (I > 810) for (let a = 0; a < 729; a++) if (game.cand[a]) add(810 + a);
+    if (forced) for (let a = 0; a < 729; a++) if (forced[a]) add(1539 + a);
+    for (let j = 0; j < H; j++) h0[j] = this.act(h0[j]);
+    const h1 = new Float32Array(H);
+    for (let k = 0; k < H; k++) { let s = this.b1[k]; const w = this.W1.subarray(k * H, k * H + H); for (let j = 0; j < H; j++) s += w[j] * h0[j]; h1[k] = this.act(s); }
+    const out = new Float32Array(729);
+    for (let a = 0; a < 729; a++) { let s = this.b2[a]; const w = this.W2.subarray(a * H, a * H + H); for (let j = 0; j < H; j++) s += w[j] * h1[j];
+      if (I > 810) s += this.meta.alpha * game.cand[a]; if (forced) s += this.meta.gamma * forced[a]; out[a] = s; }
+    return { out, forced };
+  }
+}
+
+// ---------- players ----------
+const MANIFEST = {}, NETS = {};
+async function getNet(id) {
+  if (NETS[id]) return NETS[id];
+  const meta = MANIFEST[id]; const r = await fetch(meta.file); if (!r.ok) throw new Error("Could not load " + meta.file);
+  const b64 = (await r.text()).trim(), bin = atob(b64), bytes = new Uint8Array(bin.length);  // weights ship as base64 text
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return (NETS[id] = new Net(meta, bytes.buffer));
+}
+function pickRandom(list, rnd) { return list[(rnd() * list.length) | 0]; }
+// returns {action, ranked:[{a, score, p}], scoreKind}
+function decide(player, game, rnd, wantRanking) {
+  if (player.kind === "baseline") {
+    const legal = []; for (let a = 0; a < 729; a++) if (game.cand[a]) legal.push(a);
+    if (player.id === "random") return { action: (rnd() * 729) | 0 };
+    if (player.id === "legal") return { action: legal.length ? pickRandom(legal, rnd) : 0 };
+    const f = forcedMoves(game.cand), fl = []; for (let a = 0; a < 729; a++) if (f[a]) fl.push(a);
+    return { action: fl.length ? pickRandom(fl, rnd) : legal.length ? pickRandom(legal, rnd) : 0 };
+  }
+  const { out } = player.net.outputs(game), masked = player.net.meta.algo === "maskable_ppo";
+  let best = -1, bv = -Infinity;
+  for (let a = 0; a < 729; a++) { if (masked && !game.cand[a]) continue; if (out[a] > bv) { bv = out[a]; best = a; } }
+  if (best < 0) best = 0;
+  let ranked = null;
+  if (wantRanking) {
+    const isQ = player.net.meta.algo === "dqn"; const idx = [];
+    for (let a = 0; a < 729; a++) if (!(masked && !game.cand[a])) idx.push(a);
+    let z = 0; const ex = new Float64Array(729);
+    if (!isQ) { for (const a of idx) { ex[a] = Math.exp(out[a] - bv); z += ex[a]; } }
+    idx.sort((x, y) => out[y] - out[x]);
+    ranked = idx.slice(0, 5).map(a => ({ a, score: out[a], p: isQ ? null : ex[a] / z }));
+  }
+  return { action: best, ranked };
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const boardEl = $("board"); const cells = [];
+for (let i = 0; i < 81; i++) { const d = document.createElement("div"); d.className = "cell"; d.setAttribute("role", "gridcell"); boardEl.appendChild(d); cells.push(d); }
+const SPEEDS = [900, 450, 200, 70, 10];
+const state = { algo: "maskable_ppo", ver: "v3", baseline: "", game: null, playing: false, timer: null, seed: 7, top: null };
+
+function render() {
+  const g = state.game, showPencil = $("pencil").checked, forced = showPencil ? forcedMoves(g.cand) : null;
+  for (let i = 0; i < 81; i++) {
+    const el = cells[i], v = g.board[i]; let cls = "cell";
+    if (g.quiz[i]) cls += " given"; else if (g.kind[i]) cls += " " + g.kind[i];
+    if (g.last && g.last.cell === i) cls += g.last.legal ? " last" : " illegal";
+    if (g.last && g.last.deadCell === i) cls += " dead";
+    if (state.top === i) cls += " top";
+    el.className = cls;
+    if (v) { el.textContent = v; el.setAttribute("aria-label", `row ${R[i]+1} column ${C[i]+1}: ${v}`); }
+    else if (g.last && !g.last.legal && g.last.cell === i) { el.textContent = g.last.digit; }
+    else if (showPencil) {
+      el.innerHTML = '<div class="pencil">' + Array.from({ length: 9 }, (_, k) => {
+        const a = i * 9 + k; return `<span class="${forced[a] ? "f" : ""}">${g.cand[a] ? k + 1 : ""}</span>`; }).join("") + "</div>";
+      el.setAttribute("aria-label", `row ${R[i]+1} column ${C[i]+1}: empty`);
+    } else { el.textContent = ""; el.setAttribute("aria-label", `row ${R[i]+1} column ${C[i]+1}: empty`); }
+  }
+  $("s-moves").textContent = g.steps; $("s-filled").textContent = `${g.filled}/${g.blanks}`;
+  $("s-forced").textContent = g.forced; $("s-illegal").textContent = g.illegal;
+  const res = $("result");
+  const map = { solved: ["Solved", "win"], dead: ["Dead end: a cell has no legal digit left", "lose"],
+    illegal: ["Illegal move: game over", "lose"], timeout: ["Out of moves", "lose"] };
+  if (g.done) { res.textContent = map[g.outcome][0]; res.className = "pill " + map[g.outcome][1]; }
+  else if (state.playing) { res.textContent = "Playing…"; res.className = "pill run"; }
+  else { res.textContent = g.steps ? "Paused" : "Ready"; res.className = "pill"; }
+  $("play").textContent = state.playing ? "Pause" : "Play";
+  $("play").disabled = $("step").disabled = g.done || !currentPlayerReady();
+}
+const cellName = a => `r${R[(a/9)|0]+1}c${C[(a/9)|0]+1} = ${a % 9 + 1}`;
+function renderBrain(ranked, isQ) {
+  const el = $("brain");
+  if (!ranked) { el.innerHTML = '<p class="note">Baselines have no network: they pick at random (among forced or legal moves where noted).</p>'; return; }
+  const g = state.game, f = forcedMoves(g.cand), max = Math.max(...ranked.map(r => r.score)), min = Math.min(...ranked.map(r => r.score));
+  $("brain-title").textContent = isQ ? "Top Q-values (DQN picks the highest)" : "Top move probabilities";
+  el.innerHTML = ranked.map(r => {
+    const width = isQ ? (max === min ? 100 : 15 + 85 * (r.score - min) / (max - min)) : 100 * r.p;
+    const cls = !g.cand[r.a] ? "illegal" : f[r.a] ? "forced" : "";
+    return `<div class="choice"><span>${cellName(r.a)}</span><div class="bar ${cls}"><span style="width:${width.toFixed(1)}%"></span></div>
+      <span class="v">${isQ ? r.score.toFixed(2) : (100 * r.p).toFixed(1) + "%"}</span></div>`; }).join("") +
+    '<p class="note">Green = forced move, blue = legal guess, red = illegal.</p>';
+}
+
+function currentPlayer() {
+  if (state.baseline) return { kind: "baseline", id: state.baseline };
+  const id = `${state.ver}_${state.algo}`; return { kind: "net", id, net: NETS[id] };
+}
+function currentPlayerReady() { const p = currentPlayer(); return p.kind === "baseline" || !!p.net; }
+function gameVersion() { return state.baseline ? "v1" : state.ver; }
+
+async function selectPlayer() {
+  stop();
+  document.querySelectorAll("#algo-seg button").forEach(b => b.setAttribute("aria-pressed", String(!state.baseline && b.dataset.algo === state.algo)));
+  document.querySelectorAll("#ver-seg button").forEach(b => { b.setAttribute("aria-pressed", String(!state.baseline && b.dataset.ver === state.ver));
+    b.disabled = !MANIFEST[`${b.dataset.ver}_${state.algo}`]; });
+  $("baseline").value = state.baseline;
+  const note = $("agent-note");
+  if (state.baseline) note.textContent = { random: "Picks any of the 729 moves at random.", legal: "Picks a random legal move (what the action mask alone gives you).",
+    singles: "Hand-written logic: plays a forced move when one exists, otherwise a random legal move." }[state.baseline];
+  else {
+    const m = MANIFEST[`${state.ver}_${state.algo}`];
+    if (!m) note.textContent = "No model for this combination.";
+    else {
+      note.textContent = "Loading network…";
+      try { await getNet(m.id); } catch (e) { note.textContent = e.message; return; }
+      const parts = [`${(m.steps / 1e6).toFixed(2)}M training steps${m.finished ? "" : " (checkpoint)"}`];
+      if (m.version !== "v1") parts.push(`α = ${m.alpha.toFixed(2)}`);
+      if (m.version === "v3") parts.push(`γ = ${m.gamma.toFixed(2)}`);
+      note.textContent = parts.join(" · ");
+    }
+  }
+  if (state.game) { state.game = new Game(state.game.quiz, gameVersion()); }
+  state.top = null; renderBrain(null); $("brain").innerHTML = '<p class="note">Press Step to see the agent\'s top choices for the next move.</p>';
+  render();
+}
+
+function newPuzzle() { stop(); state.seed++; state.game = new Game(makePuzzle(+$("blanks").value, mulberry32(state.seed * 7919)), gameVersion()); state.top = null; render(); }
+const rndPlay = mulberry32(12345);
+function doStep() {
+  const g = state.game; if (g.done || !currentPlayerReady()) return;
+  const p = currentPlayer(); const dec = decide(p, g, rndPlay, true);
+  g.step(dec.action); state.top = null;
+  if (!g.done && p.kind === "net") { const next = decide(p, g, rndPlay, true); renderBrain(next.ranked, p.net.meta.algo === "dqn"); state.top = (next.action / 9) | 0; }
+  else if (p.kind === "baseline") renderBrain(null);
+  render();
+}
+function tick() { if (!state.playing) return; doStep(); if (state.game.done) { stop(); return; } state.timer = setTimeout(tick, SPEEDS[+$("speed").value]); }
+function stop() { state.playing = false; clearTimeout(state.timer); if (state.game) render(); }
+
+$("algo-seg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.algo = b.dataset.algo; state.baseline = "";
+  if (!MANIFEST[`${state.ver}_${state.algo}`]) state.ver = ["v3", "v2", "v1"].find(v => MANIFEST[`${v}_${state.algo}`]) || state.ver; selectPlayer(); });
+$("ver-seg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.disabled) return; state.ver = b.dataset.ver; state.baseline = ""; selectPlayer(); });
+$("baseline").addEventListener("change", e => { state.baseline = e.target.value; selectPlayer(); });
+$("blanks").addEventListener("input", e => { $("blanks-v").textContent = e.target.value; });
+$("blanks").addEventListener("change", newPuzzle);
+$("new").addEventListener("click", newPuzzle);
+$("restart").addEventListener("click", () => { stop(); state.game.reset(); state.top = null; render(); });
+$("play").addEventListener("click", () => { if (state.playing) stop(); else { state.playing = true; render(); tick(); } });
+$("step").addEventListener("click", () => { stop(); doStep(); });
+$("pencil").addEventListener("change", render);
+$("load").addEventListener("click", () => {
+  const s = $("paste").value.replace(/\s/g, "").replace(/\./g, "0"); const msg = $("paste-msg");
+  if (!/^[0-9]{81}$/.test(s)) { msg.textContent = "Enter exactly 81 characters using digits 0–9 or dots."; return; }
+  const quiz = Uint8Array.from(s, ch => +ch);
+  const g = new Game(quiz, gameVersion());
+  for (let i = 0; i < 81; i++) if (quiz[i]) { const q = Uint8Array.from(quiz); q[i] = 0; if (!candidates(q)[i * 9 + quiz[i] - 1]) { msg.textContent = `The given digit at row ${R[i]+1}, column ${C[i]+1} breaks the rules.`; return; } }
+  stop(); state.game = g; state.top = null; msg.textContent = `Loaded: ${g.blanks} blank cells.`; render();
+});
+
+// ---------- benchmark ----------
+$("bench-blanks").addEventListener("input", e => { $("bench-blanks-v").textContent = e.target.value; });
+$("bench-run").addEventListener("click", async () => {
+  const btn = $("bench-run"), body = $("bench-body"); btn.disabled = true; stop();
+  const blanks = +$("bench-blanks").value, n = +$("bench-n").value;
+  const puzzles = Array.from({ length: n }, (_, i) => makePuzzle(blanks, mulberry32(1000003 * blanks + i)));
+  const players = [];
+  for (const v of ["v3", "v2", "v1"]) for (const a of ["maskable_ppo", "ppo", "dqn"]) if (MANIFEST[`${v}_${a}`]) players.push({ kind: "net", id: `${v}_${a}`, v, a });
+  players.push({ kind: "baseline", id: "singles" }, { kind: "baseline", id: "legal" }, { kind: "baseline", id: "random" });
+  const NAMES = { dqn: "DQN", ppo: "PPO", maskable_ppo: "MaskablePPO", singles: "Forced moves first", legal: "Random legal move", random: "Random move" };
+  const rows = [];
+  const draw = (running) => {
+    body.innerHTML = rows.map(r => `<tr class="${r.base ? "base" : ""}"><td>${r.name}${r.tag ? `<span class="tag">${r.tag}</span>` : ""}</td>
+      <td class="num"><span class="mini"><span style="width:${(100 * r.solved).toFixed(0)}%"></span></span>${(100 * r.solved).toFixed(0)}%</td>
+      <td class="num">${(100 * r.fill).toFixed(0)}%</td><td class="num">${r.illegal.toFixed(2)}</td><td class="num">${r.forcedShare === null ? "–" : (100 * r.forcedShare).toFixed(0) + "%"}</td></tr>`).join("") +
+      (running ? `<tr><td colspan="5" class="note">Running ${running}…</td></tr>` : "");
+  };
+  for (const p of players) {
+    const name = p.kind === "net" ? `${NAMES[p.a]} (${p.v})` : NAMES[p.id];
+    draw(name); await new Promise(r => setTimeout(r, 0));
+    let player = p;
+    if (p.kind === "net") { try { player = { ...p, net: await getNet(p.id) }; } catch (e) { continue; } }
+    const rnd = mulberry32(42); let solved = 0, fill = 0, illegal = 0, forced = 0, moves = 0;
+    for (let i = 0; i < n; i++) {
+      const g = new Game(puzzles[i], p.kind === "net" ? p.v : "v1");
+      while (!g.done) g.step(decide(player, g, rnd, false).action);
+      solved += g.outcome === "solved"; fill += g.filled / g.blanks; illegal += g.illegal; forced += g.forced; moves += g.filled;
+      if (i % 5 === 4) await new Promise(r => setTimeout(r, 0));
+    }
+    const meta = p.kind === "net" ? MANIFEST[p.id] : null;
+    rows.push({ name, base: p.kind !== "net", tag: meta && !meta.finished ? `${(meta.steps / 1e6).toFixed(1)}M ckpt` : "",
+      solved: solved / n, fill: fill / n, illegal: illegal / n, forcedShare: moves ? forced / moves : null });
+  }
+  rows.sort((x, y) => y.solved - x.solved || y.fill - x.fill); draw(""); btn.disabled = false;
+});
+
+// ---------- boot ----------
+(async function boot() {
+  state.game = new Game(makePuzzle(20, mulberry32(state.seed * 7919)), "v3"); render();
+  try {
+    const list = await (await fetch("models/manifest.json")).json();
+    for (const m of list) MANIFEST[m.id] = m;
+  } catch (e) { $("agent-note").textContent = "Could not load the model list (models/manifest.json)."; return; }
+  await selectPlayer();
+})();
+</script>
